@@ -23,7 +23,7 @@ def log_test(actions: list, states: list, works : list):
         for start_state in states:
             line = []
             for target_state in states:
-                result = environment.transfunc_LW2(target_state, start_state, works, action)
+                result = environment.transfunc_LW(target_state, start_state, works, action)
                 line.append(result)
                 #print(start_state, "->", target_state, " : ", result)
             print(line)

@@ -92,11 +92,6 @@ class LW_Environment:
         self.state, r = self.simulateStep(self.state, action)
         return self.state, r
 
-
-
-
-
-
 # Pr(S(t+1) = s'| S(t) = s, A(t) = a)
 def transfunc_LW(
     target_state : list,
@@ -104,74 +99,27 @@ def transfunc_LW(
     work_list: list,
     action : list):
 
-        # Se o trabalho sendo realizado no estado-alvo for diferente daquele em estado de partida
-        # e o trabalho não estiver na lista de disponíveis no estado de partida, ele não pode transitar para lá
-        if (start_state[0] != target_state[0]) and (target_state[0] not in start_state[1]):
-           return 0
-
-        # Se o agente estiver ocioso, a ação escolhida estiver na sua lista e a ação escolhida não for o trabalho
-        # sendo realizado no estado-alvo, ele não pode transitar para lá
-        if (start_state[0] == [0, 0, 0, 0, 0]) and (action in start_state[1]) and (action != target_state[0]):
-           return 0
-
-        prob = 1
-        current_state = list(start_state)
-
-        # Caso o agente esteja ocioso e a ação esteja disponível, ele deve pegá-la:
-        if (current_state[0] == [0, 0, 0, 0, 0]) and (action in current_state[1]):
-            current_state[0] = action
-            if action != [0, 0, 0, 0, 0]:
-                current_state[1].remove(action)
-
-        # Se o estado-alvo tiver como nulo o trabalho sendo realizado e
-        # o agente não estiver ocioso no estado de partida,
-        # a probabilidade de terminar o trabalho atual deve ser levada em consideração
-        if (target_state[0] == [0, 0, 0, 0, 0]) and (start_state[0] != [0, 0, 0, 0, 0]):
-            prob = prob * start_state[0][2]
-
-        # Se os trabalhos sendo realizados no estado-alvo e no de partida
-        # forem iguais, a probabilidade de não terminar deve ser levada em consideração
-        if (target_state[0] == start_state[0]):
-            prob = prob * (1 - start_state[0][2])
-
-        for work in work_list:
-            # Considerando que um trabalho está na disponível no estado-alvo
-            if (work in target_state[1]) and (work not in start_state[1]):
-                prob = prob * work[3] # Multiplica a chance dele aparecer
-            if (work in target_state[1]) and (work in start_state[1]):
-                prob = prob * (1 - work[4]) # Multiplica a chance dele não sumir
-            # Considerando que não está disponível no estado-alvo
-            if (work not in target_state[1]) and (work not in start_state[1]):
-                prob = prob * (1 - work[3]) # Multiplica a chance dele não aparecer
-            if (work not in target_state[1]) and (work in start_state[1]):
-                prob = prob * work[4] # Multiplica a chance dele sumir
-
-        return prob
-
-def transfunc_LW2(
-    target_state : list,
-    start_state : list,
-    work_list: list,
-    action : list):
-
-        null = [0, 0, 0, 0, 0]
+        null_work = [0, 0, 0, 0, 0]
         start_work = start_state[0]
-        start_list = list(start_state[1])   # cópia: a função não altera o estado de partida
-        idle = (start_work == null)
+        start_list = list(start_state[1])
+        idle = (start_work == null_work) # Está ocioso?
 
         if idle:
-            # Ação indisponível na lista: o agente fica ocioso (equivale a escolher o trabalho nulo)
+            # Se a ação escolhida não estiver na lista de disponíveis, ele deve permanecer ocioso (equivale a escolher o trabalho nulo)
             if action not in start_list:
-                action = null
-            # O alvo só pode ser o trabalho escolhido (ou o nulo, se a ação for o ócio)
-            if target_state[0] != action:
+                action = null_work
+
+            # Se a ação escolhida não for o trabalho sendo realizado no estado-alvo, ele não pode transitar para lá
+            if action != target_state[0]:
                 return 0
+
+            # Remove a ação selecionada da lista de disponíveis, se ela não for o trabalho nulo
             # O trabalho aceito sai da lista antes dos sorteios de aparecer/sumir
-            if action != null:
+            if action != null_work:
                 start_list.remove(action)
         else:
             # Ocupado: só pode continuar no mesmo trabalho ou concluí-lo (virar nulo)
-            if (target_state[0] != start_work) and (target_state[0] != null):
+            if (target_state[0] != start_work) and (target_state[0] != null_work):
                 return 0
 
         prob = 1
@@ -179,19 +127,21 @@ def transfunc_LW2(
         # Concluir / não concluir: só vale para quem já estava trabalhando no início do turno
         # (quem acabou de escolher não tem sorteio de conclusão neste turno)
         if not idle:
-            if target_state[0] == null:
+            # Se o estado-alvo tiver como nulo o trabalho sendo realizado,
+            # a probabilidade de terminar o trabalho atual deve ser levada em consideração
+            if target_state[0] == null_work:
                 prob = prob * start_work[2]
             else:
                 prob = prob * (1 - start_work[2])
 
         for work in work_list:
             if (work in target_state[1]) and (work not in start_list):
-                prob = prob * work[3]          # apareceu
+                prob = prob * work[3]
             if (work in target_state[1]) and (work in start_list):
-                prob = prob * (1 - work[4])    # não sumiu
+                prob = prob * (1 - work[4])
             if (work not in target_state[1]) and (work not in start_list):
-                prob = prob * (1 - work[3])    # não apareceu
+                prob = prob * (1 - work[3])
             if (work not in target_state[1]) and (work in start_list):
-                prob = prob * work[4]          # sumiu
+                prob = prob * work[4]
 
         return prob
