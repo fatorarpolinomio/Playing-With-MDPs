@@ -90,22 +90,13 @@ def work_collection_generator(work_qnt: int):
 # Função que cria um conjunto de estados com base numa lista de trabalhos pré-existente
 # Input: lista de trabalhos
 # Output: coleção de estados baseados nos trabalhos pré-existentes
-def state_collection_creator(work_collection: list):
+def state_collection_creator(works: list):
+     # um estado para cada (trabalho atual, subconjunto de disponíveis), sempre com o nulo na lista
+    others = works[1:]
+    subsets = [[works[0]] + list(c) for r in range(len(others) + 1)
+               for c in itertools.combinations(others, r)]
+    return [[current, list(available)] for current in works for available in subsets]
 
-    state_collection = []
-    works_subconj = subconj_generator(work_collection)
-
-    for current_work in work_collection:
-        for subconj in works_subconj:
-            available_works = []
-
-            for work in subconj:
-                available_works.append(work)
-
-            new_state = [current_work, available_works]
-            state_collection.append(new_state)
-
-    return state_collection
 
 # Função para sortear trabalho(s) e adicionar na lista de trabalhos disponíveis
 # Input: conjunto de possíveis trabalhos + lista de trabalhos disponíveis
