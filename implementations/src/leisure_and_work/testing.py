@@ -1,5 +1,18 @@
 import environment
+import mdp_algorithms
 
+def log_test(actions: list, states: list, works : list):
+    for action_index, action in enumerate(actions):
+        print("-----------")
+        print("TRANSIÇÕES PARA AÇÃO", action_index, ":")
+        print("-----------")
+        for start_state in states:
+            line = []
+            for target_state in states:
+                result = environment.transfunc_LW(target_state, start_state, works, action)
+                line.append(result)
+            print(line)
+    print("-----------")
 
 def one_work_test():
     w0 = [0, 0, 0, 0, 0]
@@ -17,17 +30,20 @@ def one_work_test():
 
     return actions, states, works
 
-def log_test(actions: list, states: list, works : list):
-    for action in actions:
-        print("-----------")
-        for start_state in states:
-            line = []
-            for target_state in states:
-                result = environment.transfunc_LW(target_state, start_state, works, action)
-                line.append(result)
-                #print(start_state, "->", target_state, " : ", result)
-            print(line)
+def apply_one_work_test():
+    actions, states, works = one_work_test()
+    log_test(actions, states, works)
+    optimal_policy, state_values = mdp_algorithms.value_iteration(0.9, 1, actions, states, works, environment.transfunc_LW)
+    print("-----------")
+    print("Política ótima por estado:")
+    print("-----------")
+    for policy_index, policy in enumerate(optimal_policy):
+        print("[",policy_index,"] ->", policy)
 
+    print("-----------")
+    print("Valor de cada estado:")
+    print("-----------")
+    for value_index, value in enumerate(state_values):
+        print("[",value_index,"] ->", value)
 
-actions, states, works = one_work_test()
-log_test(actions, states, works)
+apply_one_work_test()
