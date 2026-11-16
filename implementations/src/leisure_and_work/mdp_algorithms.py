@@ -23,6 +23,8 @@ def value_iteration(
             best_action = actions[0]
             max_value = -1e9
             for action_index, action in enumerate(actions):
+                if action not in start_state[1]:
+                    continue  # A(s) = start_state[1]
                 temp = 0.0
                 for target_index, target_state in enumerate(states):
                     trans_prob = transfunc_LW(target_state, start_state, work_list, action)
@@ -40,4 +42,6 @@ def value_iteration(
             state_values[start_index] = max_value
             # Pegando o maior valor entre os dois
             delta = max(delta, abs(old_value - state_values[start_index]))
+            if not np.isfinite(delta):
+                raise ValueError("Os valores divergiram: confira se cada linha da transição soma 1.")
     return optimal_policy, state_values
