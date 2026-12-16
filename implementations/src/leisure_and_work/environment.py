@@ -77,6 +77,12 @@ class LW_Environment:
         # Encontrando novo estado equivalente ao atual
         return self.equivalentState(current_work, available_actions)
 
+    # Custo/Desgaste relacionado à execução do trabalho, só é aplicado no turno em que ele é concluído
+    def cost(self, state, action, next_state):
+        if state[0] != [0, 0, 0, 0] and next_state[0] == [0, 0, 0, 0]:
+            return state[0][0]
+        return 0
+
     # R(s, a, s'): a recompensa do trabalho é paga só no turno em que ele é concluído
     def reward(self, state, action, next_state):
         if state[0] != [0, 0, 0, 0] and next_state[0] == [0, 0, 0, 0]:
@@ -86,11 +92,12 @@ class LW_Environment:
     def simulateStep(self,state,action):
         nextState = self.nextState(state,action) # nextState já devolve um único estado sorteado
         r = self.reward(state, action, nextState)
-        return nextState, r
+        c = self.cost(state, action, nextState)
+        return nextState, r, c
 
     def step(self, action = None):
-        self.state, r = self.simulateStep(self.state, action)
-        return self.state, r
+        self.state, r, c= self.simulateStep(self.state, action)
+        return self.state, r, c
 
 # Pr(S(t+1) = s'| S(t) = s, A(t) = a)
 def transfunc_LW(
