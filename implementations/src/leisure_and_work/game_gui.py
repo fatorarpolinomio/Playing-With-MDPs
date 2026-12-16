@@ -9,7 +9,8 @@ A interface só desenha o estado e repassa as decisões do jogador:
 Toda a dinâmica (aparecer, sumir, concluir) fica em environment.py.
 O jogo não tem condição de parada: o jogador encerra a partida quando quiser
 (botão "Encerrar partida"), e um resumo é exibido.
-O placar é a recompensa acumulada formal do MDP: a soma dos `r` devolvidos por env.step.
+O placar é a recompensa acumulada formal do MDP (soma dos `r` devolvidos por env.step),
+acompanhada do desgaste acumulado (soma dos `c` devolvidos por env.step).
 """
 from collections import Counter
 import tkinter as tk
@@ -17,7 +18,7 @@ from tkinter import ttk
 
 from environment import LW_Environment
 
-NULL_WORK = [0, 0, 0, 0]
+NULL_WORK = [0, 0, 0, 0, 0]
 
 
 def greedy_policy(state, actions):
@@ -37,6 +38,7 @@ MUTED = "#587069"
 ACCENT = "#0F6B5C"
 BUSY = "#FFD76B"
 DONE = "#0F6B5C"
+WEAR = "#9A5B13"  # desgaste
 
 FONT_TITLE = ("Georgia", 20, "bold")
 FONT_HEAD = ("Georgia", 13, "bold")
@@ -61,7 +63,7 @@ class LWGame(tk.Tk):
         super().__init__()
         self.title("Jogo dos Trabalhos")
         self.configure(bg=BG)
-        self.minsize(1020, 700)
+        self.minsize(1020, 730)
 
         self.n_works = tk.IntVar(value=n_works)
         self.auto = tk.BooleanVar(value=False)
@@ -110,8 +112,14 @@ class LWGame(tk.Tk):
         self.lbl_stats = tk.Label(top, font=FONT_BODY, bg=BG, fg=MUTED)
         self.lbl_stats.grid(row=0, column=1, sticky="e")
 
-        self.lbl_score = tk.Label(top, font=FONT_TITLE, bg=BG, fg=ACCENT, anchor="w")
-        self.lbl_score.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        score_row = tk.Frame(top, bg=BG)
+        score_row.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.lbl_score = tk.Label(score_row, font=FONT_TITLE, bg=BG, fg=ACCENT, anchor="w")
+        self.lbl_score.pack(side="left")
+        self.lbl_wear = tk.Label(score_row, font=FONT_TITLE, bg=BG, fg=WEAR, anchor="w")
+        self.lbl_wear.pack(side="left", padx=(28, 0))
+        self.lbl_avg = tk.Label(top, font=FONT_BODY, bg=BG, fg=MUTED, anchor="w")
+        self.lbl_avg.grid(row=2, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
         # Coluna principal: trabalho atual, disponíveis e controles
         main = tk.Frame(self, bg=BG)
@@ -160,9 +168,9 @@ class LWGame(tk.Tk):
 
         tk.Label(side, text="Catálogo de trabalhos", font=FONT_HEAD, bg=BG, fg=INK).grid(
             row=0, column=0, sticky="w")
-        columns = [("name", "Trabalho", 78), ("cost", "Custo", 46), ("reward", "Rec.", 40),
+        columns = [("name", "Trabalho", 72), ("cost", "Desgaste", 62), ("reward", "Rec.", 40),
                    ("finish", "Conclui", 56), ("show", "Surge", 52), ("gone", "Some", 48),
-                   ("status", "Situação", 74)]
+                   ("status", "Situação", 66)]
         self.tree = ttk.Treeview(side, columns=[c[0] for c in columns],
                                  show="headings", height=5, selectmode="none")
         for key, title, width in columns:
@@ -219,11 +227,13 @@ class LWGame(tk.Tk):
         self.ended = False
         self.turn = 0
         self.total_reward = 0
+        self.total_cost = 0         # desgaste acumulado (soma dos c devolvidos por env.step)
         self.busy_turns = 0         # turnos que começaram com o agente trabalhando
         self.idle_turns = 0         # turnos em que o agente escolheu o ócio
         self.accepted = Counter()   # trabalho -> vezes aceito
         self.completed = Counter()  # trabalho -> vezes concluído
         self.earned = Counter()     # trabalho -> recompensa obtida
+        self.worn = Counter()       # trabalho -> desgaste acumulado
         self.log_text.configure(state="normal")
         self.log_text.delete("1.0", "end")
         self.log_text.configure(state="disabled")
@@ -269,15 +279,16 @@ class LWGame(tk.Tk):
 
     def _advance(self, action):
         was_busy = self.env.state[0] != NULL_WORK
-        _, r = self.env.step(action)
+        _, r, c = self.env.step(action)
         self.turn += 1
         self.total_reward += r
+        self.total_cost += c
         self.busy_turns += was_busy
-        self._record_stats()
-        self._log_events()
+        self._record_stats(c)
+        self._log_events(c)
         self.refresh()
 
-    def _record_stats(self):
+    def _record_stats(self, cost):
         for event in self.env.last_events:
             kind = event[0]
             if kind == "idle":
@@ -287,6 +298,7 @@ class LWGame(tk.Tk):
             elif kind == "finished":
                 self.completed[self.name(event[1])] += 1
                 self.earned[self.name(event[1])] += event[2]
+                self.worn[self.name(event[1])] += cost  # o desgaste é cobrado na conclusão
 
     def _toggle_auto(self):
         if self.auto.get():
@@ -320,7 +332,7 @@ class LWGame(tk.Tk):
 
     @staticmethod
     def describe(work):
-        return f"Custo {work[0]}, recompensa {work[1]}, conclui {work[2]:.0%} por turno"
+        return f"Desgaste {work[0]}, recompensa {work[1]}, conclui {work[2]:.0%} por turno"
 
     def _build_catalog(self):
         self.tree.delete(*self.tree.get_children())
@@ -335,9 +347,14 @@ class LWGame(tk.Tk):
         available = [w for w in listed if w != NULL_WORK]
         manual = not self.auto.get() and not self.ended
 
-        average = self.total_reward / self.turn if self.turn else 0
-        self.lbl_stats.configure(text=f"Turno {self.turn}     Média por turno {average:.2f}")
+        turns = self.turn
+        avg_reward = self.total_reward / turns if turns else 0
+        avg_cost = self.total_cost / turns if turns else 0
+        self.lbl_stats.configure(text=f"Turno {turns}")
         self.lbl_score.configure(text=f"Recompensa acumulada {self.total_reward}")
+        self.lbl_wear.configure(text=f"Desgaste acumulado {self.total_cost}")
+        self.lbl_avg.configure(
+            text=f"Média por turno: recompensa {avg_reward:.2f}   desgaste {avg_cost:.2f}")
 
         # Trabalho atual
         color = CARD if idle else BUSY
@@ -422,15 +439,20 @@ class LWGame(tk.Tk):
         card = make_card(win)
         card.pack(fill="both", padx=18, pady=(18, 10))
         tk.Label(card, text="Partida encerrada", font=FONT_TITLE, bg=CARD, fg=INK).grid(
-            row=0, column=0, columnspan=4, sticky="w", padx=16, pady=(14, 0))
+            row=0, column=0, columnspan=5, sticky="w", padx=16, pady=(14, 0))
         tk.Label(card, text=f"Recompensa acumulada {self.total_reward}", font=FONT_HEAD,
-                 bg=CARD, fg=ACCENT).grid(row=1, column=0, columnspan=4, sticky="w", padx=16)
+                 bg=CARD, fg=ACCENT).grid(row=1, column=0, columnspan=5, sticky="w", padx=16)
 
         turns = self.turn
         average = self.total_reward / turns if turns else 0
+        avg_cost = self.total_cost / turns if turns else 0
+        wear_per_reward = f"{self.total_cost / self.total_reward:.2f}" if self.total_reward else "-"
         idle_share = self.idle_turns / turns if turns else 0
         summary = [("Turnos jogados", f"{turns}"),
                    ("Recompensa média por turno", f"{average:.2f}"),
+                   ("Desgaste acumulado", f"{self.total_cost}"),
+                   ("Desgaste médio por turno", f"{avg_cost:.2f}"),
+                   ("Desgaste por unidade de recompensa", wear_per_reward),
                    ("Trabalhos aceitos", f"{sum(self.accepted.values())}"),
                    ("Trabalhos concluídos", f"{sum(self.completed.values())}"),
                    ("Turnos em que ficou ocioso", f"{self.idle_turns} ({idle_share:.0%})")]
@@ -438,22 +460,22 @@ class LWGame(tk.Tk):
             tk.Label(card, text=label, font=FONT_BODY, bg=CARD, fg=MUTED, anchor="w").grid(
                 row=i, column=0, columnspan=2, sticky="w", padx=(16, 24), pady=1)
             tk.Label(card, text=value, font=("Helvetica", 11, "bold"), bg=CARD, fg=INK,
-                     anchor="e").grid(row=i, column=2, columnspan=2, sticky="e", padx=(0, 16), pady=1)
+                     anchor="e").grid(row=i, column=2, columnspan=3, sticky="e", padx=(0, 16), pady=1)
 
         base = 2 + len(summary) + 1
-        for col, title in enumerate(("Por trabalho", "Aceitos", "Concluídos", "Recompensa")):
+        for col, title in enumerate(("Por trabalho", "Aceitos", "Concluídos", "Recompensa", "Desgaste")):
             tk.Label(card, text=title, font=("Helvetica", 10, "bold"), bg=CARD, fg=INK,
                      anchor="w" if col == 0 else "e").grid(
-                row=base, column=col, sticky="ew", padx=(16 if col == 0 else 8, 16 if col == 3 else 8),
+                row=base, column=col, sticky="ew", padx=(16 if col == 0 else 8, 16 if col == 4 else 8),
                 pady=(10, 2))
         for i, work in enumerate(self.env.works[1:], start=1):
             name = self.name(work)
-            values = (name, self.accepted[name], self.completed[name], self.earned[name])
+            values = (name, self.accepted[name], self.completed[name], self.earned[name], self.worn[name])
             for col, value in enumerate(values):
                 tk.Label(card, text=str(value), font=FONT_SMALL, bg=CARD, fg=INK,
                          anchor="w" if col == 0 else "e").grid(
                     row=base + i, column=col, sticky="ew",
-                    padx=(16 if col == 0 else 8, 16 if col == 3 else 8), pady=1)
+                    padx=(16 if col == 0 else 8, 16 if col == 4 else 8), pady=1)
         tk.Frame(card, bg=CARD, height=10).grid(row=base + len(self.env.works), column=0)
 
         buttons = tk.Frame(win, bg=BG)
@@ -478,7 +500,7 @@ class LWGame(tk.Tk):
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
-    def _log_events(self):
+    def _log_events(self, cost=0):
         events = self.env.last_events
         prefix = f"Turno {self.turn}: "
         if not events:
@@ -490,7 +512,7 @@ class LWGame(tk.Tk):
             elif kind == "picked":
                 self.log(prefix + f"{self.name(work)} aceito.", "pick")
             elif kind == "finished":
-                self.log(prefix + f"{self.name(work)} concluído, recompensa +{event[2]}.", "gain")
+                self.log(prefix + f"{self.name(work)} concluído, recompensa +{event[2]}, desgaste +{cost}.", "gain")
             elif kind == "appeared":
                 self.log(prefix + f"{self.name(work)} entrou na lista.", "minor")
             elif kind == "disappeared":
