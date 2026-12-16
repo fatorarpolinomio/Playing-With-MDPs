@@ -30,7 +30,7 @@ def subconj_generator(lista):
     subconjuntos.remove([]) # Retirando o conjunto vazio
     remover_do_subconj = []
     for sc in subconjuntos:
-        if [0, 0, 0, 0] not in sc:
+        if [0, 0, 0, 0, 0] not in sc:
             remover_do_subconj.append(sc) # Salvar em uma lista pra não ter problema com loop
     for elemento in remover_do_subconj:
         subconjuntos.remove(elemento)
@@ -42,7 +42,7 @@ def subconj_generator(lista):
 # Output: lista preenchida com a quantidade de trabalhos requerida
 def work_collection_generator(work_qnt: int):
     rng = np.random.default_rng()
-    work_collection = [[0, 0, 0, 0]] # Inicializando com o trabalho nulo
+    work_collection = [[0, 0, 0, 0, 0]] # Inicializando com o trabalho nulo
     prob_finish_list = [] # Lista de chances de finalizar cada trabalho
     prob_showup_list = [] # Lista de chances dos trabalhos aparecerem
     prob_disappear_list = [] # Lista de chances dos trabalhos sumirem
@@ -146,7 +146,7 @@ def finish_work(trabalho: list):
 
     if resultado_sorteio == 1:
         # Trabalho finalizado: retorna a lista zerada e a recompensa (índice 1)
-        return [0, 0, 0, 0], trabalho[1]
+        return [0, 0, 0, 0, 0], trabalho[1]
 
     # Caso não seja concluído, o estado do trabalho se mantém e a recompensa é 0
     return trabalho, 0
