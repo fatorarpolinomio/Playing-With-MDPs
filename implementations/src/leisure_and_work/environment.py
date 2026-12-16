@@ -12,20 +12,20 @@ class LW_Environment:
     # Estado inicial: trabalho nulo e nenhum trabalho disponível
     def reset(self):
         self.last_events = [] # Eventos do último passo (informativo, usado pela GUI)
-        self.state = self.equivalentState([0, 0, 0, 0], [])
+        self.state = self.equivalentState([0, 0, 0, 0, 0], [])
 
     # Encontra em self.states o estado equivalente (a ordem dos disponíveis não importa
     # e o trabalho nulo sempre faz parte da lista de disponíveis dos estados)
     def equivalentState(self, current_work, available_actions):
         for other_state in self.states:
-            listed = [work for work in other_state[1] if work != [0, 0, 0, 0]]
+            listed = [work for work in other_state[1] if work != [0, 0, 0, 0, 0]]
             if current_work == other_state[0] \
                and len(listed) == len(available_actions) and all(work in listed for work in available_actions):
                 return [other_state[0], list(other_state[1])]
         return [current_work, list(available_actions)]
 
     # Ponto único de decisão: valida a escolha externa (GUI, agente) ou, na ausência dela,
-    # delega para self.policy (ou sorteia). O trabalho nulo [0, 0, 0, 0] (ócio) é uma opção válida.
+    # delega para self.policy (ou sorteia). O trabalho nulo [0, 0, 0, 0, 0] (ócio) é uma opção válida.
     def chooseWork(self, state : list, actions: list, choice = None):
         if not actions:
             return None
@@ -41,14 +41,14 @@ class LW_Environment:
         events = []
 
         # Definindo forma dos trabalhos disponíveis (cópia, sem o trabalho nulo)
-        available_actions = [work for work in state[1] if work != [0, 0, 0, 0]]
+        available_actions = [work for work in state[1] if work != [0, 0, 0, 0, 0]]
 
         # Ocioso: é obrigado a escolher entre os trabalhos disponíveis ou o trabalho nulo (ócio)
         picked = False
-        if current_work == [0, 0, 0, 0]:
-            options = [[0, 0, 0, 0]] + available_actions
+        if current_work == [0, 0, 0, 0, 0]:
+            options = [[0, 0, 0, 0, 0]] + available_actions
             current_work = self.chooseWork(state, options, action)
-            if current_work == [0, 0, 0, 0]:
+            if current_work == [0, 0, 0, 0, 0]:
                 events.append(("idle", current_work))
             else:
                 available_actions.remove(current_work) # O trabalho aceito sai da lista
@@ -59,7 +59,7 @@ class LW_Environment:
         if not picked:
             working = current_work
             current_work, score_result = aux.finish_work(current_work)
-            if working != [0, 0, 0, 0] and current_work == [0, 0, 0, 0]:
+            if working != [0, 0, 0, 0, 0] and current_work == [0, 0, 0, 0, 0]:
                 events.append(("finished", working, score_result))
 
         # Trabalho(s) sumindo (só os que já estavam na lista no início do turno)
@@ -79,13 +79,13 @@ class LW_Environment:
 
     # Custo/Desgaste relacionado à execução do trabalho, só é aplicado no turno em que ele é concluído
     def cost(self, state, action, next_state):
-        if state[0] != [0, 0, 0, 0] and next_state[0] == [0, 0, 0, 0]:
+        if state[0] != [0, 0, 0, 0, 0] and next_state[0] == [0, 0, 0, 0, 0]:
             return state[0][0]
         return 0
 
     # R(s, a, s'): a recompensa do trabalho é paga só no turno em que ele é concluído
     def reward(self, state, action, next_state):
-        if state[0] != [0, 0, 0, 0] and next_state[0] == [0, 0, 0, 0]:
+        if state[0] != [0, 0, 0, 0, 0] and next_state[0] == [0, 0, 0, 0, 0]:
             return state[0][1]
         return 0
 
