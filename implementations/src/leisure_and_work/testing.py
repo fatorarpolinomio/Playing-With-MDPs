@@ -5,6 +5,7 @@ import environment
 import mdp_algorithms
 import aux_funcs
 import visuals
+import ui
 
 def log_test(actions: list, states: list, works : list):
     for action_index, action in enumerate(actions):
@@ -115,7 +116,30 @@ def visual_test(actions, states, works, discount_rate, delta,
     plt.show()   # abre todas as janelas de uma vez (mantém `figs` referenciado)
     return figs
 
+def ui_test(actions, states, works, discount_rate, delta, compare_pi=True, speed=10):
+    """Abre a UI interativa e animada de convergência (Value Iteration e, opcionalmente,
+    Policy Iteration). A janela bloqueia até ser fechada."""
+    histories = {}
+
+    hist_vi = []
+    mdp_algorithms.value_iteration(
+        discount_rate, delta, actions, states, works, environment.transfunc_LW,
+        history=hist_vi
+    )
+    histories["Value Iteration"] = hist_vi
+
+    if compare_pi:
+        hist_pi = []
+        policy = mdp_algorithms.initial_policy(actions, states)
+        mdp_algorithms.policy_iteration(
+            policy, np.zeros(len(states)), discount_rate, delta,
+            actions, states, works, environment.transfunc_LW, history=hist_pi
+        )
+        histories["Policy Iteration"] = hist_pi
+
+    return ui.launch_ui(histories, threshold=delta, actions=actions, speed=speed)
+
 
 actions, states, works = two_work_test()
 apply_test(actions, states, works, 0.7, 1)
-visual_test(actions, states, works, 0.7, 1e-6)
+ui_test(actions, states, works, 0.7, 1e-6)
