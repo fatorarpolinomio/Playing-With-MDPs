@@ -91,85 +91,23 @@ def validate_policy(policy, actions, states):
         if not (0 <= a < len(actions)) or actions[a] not in state[1]:
             raise ValueError(f"π({s}) = {a} não pertence a A({s}) = {state[1]}.")
 
-def policy_evaluation(
-    policy: list,
-    state_values: list,
-    discount_rate: float,
-    threshold: float,
-    actions: list,
-    states: list,
-    work_list: list,
-    transfunc_LW,
-    history: list | None = None,
-):
-    if threshold <= 0:
-        raise ValueError("Delta menor ou igual a zero, coloque um valor maior que zero")
+def policy_evaluation(mdp, policy, V, theta):
+    idx = np.arange(len(policy))
+    P_pi = mdp.P[policy, idx]
+    r_pi = (mdp.P * mdp.R).sum(axis=2)[policy, idx]
+    while True:
+        V_new = r_pi + mdp.gamma * P_pi @ V
+        delta = np.abs(V_new - V).max()
+        V = V_new
+        if delta < theta:
+            return V
 
-    null_work = work_list[0]
-    delta = threshold + 1.0
-
-    while delta > threshold:
-        delta = 0.0
-        for start_index, start_state in enumerate(states):
-            # v <- V(s)
-            old_value = state_values[start_index]
-            temp = 0.0
-
-            a = actions[policy[start_index]]
-            for target_index, target_state in enumerate(states):
-                trans_prob = transfunc_LW(target_state, start_state, work_list, a)
-                # R(s, a, s'): a recompensa só é paga no turno em que o trabalho é concluído
-                reward = 0
-                if start_state[0] != null_work and target_state[0] == null_work:
-                    reward = start_state[0][1]
-                temp += trans_prob * (reward + discount_rate * state_values[target_index])
-            state_values[start_index] = temp
-            delta = max(delta, abs(old_value - state_values[start_index]))
-            if not np.isfinite(delta):
-                raise ValueError("Os valores divergiram: confira se cada linha da transição soma 1.")
-        if history is not None:
-            _snapshot(history, state_values, policy, delta, "eval")
-    return state_values
-
-def policy_improvement(
-    policy: list,
-    state_values: list,
-    policy_stable: bool,
-    discount_rate: float,
-    actions: list,
-    states: list,
-    work_list: list,
-    transfunc_LW,
-    history: list | None = None,
-):
-    null_work = work_list[0]
-    for start_index, start_state in enumerate(states):
-        old_action = policy[start_index]
-        best_action = actions[0]
-        max_value = -np.inf
-        for action_index, action in enumerate(actions):
-            if action not in start_state[1]:
-                continue  # A(s) = start_state[1]
-            temp = 0.0
-            for target_index, target_state in enumerate(states):
-                trans_prob = transfunc_LW(target_state, start_state, work_list, action)
-                # R(s, a, s'): a recompensa só é paga no turno em que o trabalho é concluído
-                reward = 0
-                if start_state[0] != null_work and target_state[0] == null_work:
-                    reward = start_state[0][1]
-                temp += trans_prob * (reward + discount_rate * state_values[target_index])
-            if temp > max_value:
-                max_value = temp
-                best_action = action_index
-        # Atualizando a política
-        policy[start_index] = best_action
-
-        if old_action != policy[start_index]:
-            policy_stable = False
-
-    if history is not None:
-        _snapshot(history, state_values, policy, float("nan"), "improve")
-    return policy_stable
+def policy_improvement(mdp, policy, V, tol=1e-9):
+    Q = q_values(mdp, V)
+    idx = np.arange(len(policy))
+    best = Q.argmax(axis=1)
+    new = np.where(Q[idx, policy] >= Q[idx, best] - tol, policy, best) # só troca se melhorar
+    return new, np.array_equal(new, policy)
 
 
 def policy_iteration(
