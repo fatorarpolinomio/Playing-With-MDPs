@@ -110,43 +110,10 @@ def policy_improvement(mdp, policy, V, tol=1e-9):
     return new, np.array_equal(new, policy)
 
 
-def policy_iteration(
-    policy: list,
-    state_values: list,
-    discount_rate: float,
-    threshold: float,
-    actions: list,
-    states: list,
-    work_list: list,
-    transfunc_LW,
-    history: list | None = None,
-):
-    validate_policy(policy, actions, states)
-    policy_stable = False
-
-    while not policy_stable:
-        policy_stable = True
-        policy_evaluation(
-            policy,
-            state_values,
-            discount_rate,
-            threshold,
-            actions,
-            states,
-            work_list,
-            transfunc_LW,
-            history,
-        )
-
-        policy_stable = policy_improvement(
-            policy,
-            state_values,
-            policy_stable,
-            discount_rate,
-            actions,
-            states,
-            work_list,
-            transfunc_LW,
-            history,
-        )
-    return state_values, policy
+def policy_iteration(mdp, policy, theta):
+    V = np.zeros(len(policy))
+    while True:
+        V = policy_evaluation(mdp, policy, V, theta)
+        policy, stable = policy_improvement(mdp, policy, V)
+        if stable:
+            return V, policy
