@@ -140,8 +140,3 @@ def ui_test(actions, states, works, discount_rate, delta, compare_pi=True, speed
     # rótulos legíveis do seu modelo (ócio, trabalhos, estados ocupados em cinza)
     model = ui.describe_model(states, works, actions)
     return ui.launch_ui(histories, threshold=delta, actions=actions, speed=speed, **model)
-
-
-actions, states, works = two_work_test()
-apply_test(actions, states, works, 0.7, 1)
-ui_test(actions, states, works, 0.7, 1e-6)
