@@ -19,6 +19,7 @@ def _snapshot(history, state_values, policy, delta, phase):
 # ----------------------------------------------------------------------
 # Construindo o MDP
 # ----------------------------------------------------------------------
+
 @dataclass
 class MDP:
     P: np.ndarray         # (A, S, S)
@@ -53,55 +54,19 @@ def q_values(mdp, V):
     """Q[s, a] = Σ_s' P[a,s,s'] (R[a,s,s'] + γ V[s'])"""
     Q = (mdp.P * (mdp.R + mdp.gamma * V)).sum(axis=2).T
     return np.where(mdp.available, Q, -np.inf)   # a ∉ A(s) nunca é escolhida
+
 # ----------------------------------------------------------------------
 # Value Iteration
 # ----------------------------------------------------------------------
-def value_iteration(
-    discount_rate: float,
-    threshold: float,
-    actions: list,
-    states: list,
-    work_list: list,
-    transfunc_LW,
-    history: list | None = None,
-):
-    null_work = work_list[0]
-    state_values = np.zeros(len(states))
-    optimal_policy = np.zeros(len(states), dtype=int)
-    delta = threshold + 1.0
 
-    while delta > threshold:
-        delta = 0.0
-        for start_index, start_state in enumerate(states):
-            # v <- V(s)
-            old_value = state_values[start_index]
-            best_action = actions[0]
-            max_value = -1e9
-            for action_index, action in enumerate(actions):
-                if action not in start_state[1]:
-                    continue  # A(s) = start_state[1]
-                temp = 0.0
-                for target_index, target_state in enumerate(states):
-                    trans_prob = transfunc_LW(target_state, start_state, work_list, action)
-                    # R(s, a, s'): a recompensa só é paga no turno em que o trabalho é concluído
-                    reward = 0
-                    if start_state[0] != null_work and target_state[0] == null_work:
-                        reward = start_state[0][1]
-                    temp += trans_prob * (reward + discount_rate * state_values[target_index])
-                if temp > max_value:
-                    max_value = temp
-                    best_action = action_index
-            # Atualizando a política ótima
-            optimal_policy[start_index] = best_action
-            # Atualizando o valor do estado
-            state_values[start_index] = max_value
-            # Pegando o maior valor entre os dois
-            delta = max(delta, abs(old_value - state_values[start_index]))
-            if not np.isfinite(delta):
-                raise ValueError("Os valores divergiram: confira se cada linha da transição soma 1.")
-        if history is not None:
-            _snapshot(history, state_values, optimal_policy, delta, "value_iteration")
-    return optimal_policy, state_values
+def value_iteration(mdp, theta):
+    V = np.zeros(mdp.P.shape[1])
+    while True:
+        V_new = q_values(mdp, V). max(axis=1)
+        delta = np.abs(V_new - V).max()
+        V = V_new
+        if delta < theta:
+            return V, q_values(mdp, V).argmax(axis=1)
 
 # ----------------------------------------------------------------------
 # Policy Iteration
