@@ -17,7 +17,7 @@ def _snapshot(history, state_values, policy, delta, phase):
     })
 
 # ----------------------------------------------------------------------
-# Histórico de convergência (usado por visuals.py)
+# Construindo o MDP
 # ----------------------------------------------------------------------
 @dataclass
 class MDP:
@@ -48,6 +48,11 @@ def build_lw_mdp(states : list, actions : list, works : list, transfunc, reward,
     # Construindo matrizes de ações disponíveis para cada estado A(s)
     available = np.array([[action in state[1] for action in actions] for state in states])
     return MDP(P=trans_probs, R=reward, available=available, gamma=gamma)
+
+def q_values(mdp, V):
+    """Q[s, a] = Σ_s' P[a,s,s'] (R[a,s,s'] + γ V[s'])"""
+    Q = (mdp.P * (mdp.R + mdp.gamma * V)).sum(axis=2).T
+    return np.where(mdp.available, Q, -np.inf)   # a ∉ A(s) nunca é escolhida
 # ----------------------------------------------------------------------
 # Value Iteration
 # ----------------------------------------------------------------------
