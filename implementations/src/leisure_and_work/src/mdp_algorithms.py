@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import numpy as np
 import environment
 
@@ -14,7 +16,38 @@ def _snapshot(history, state_values, policy, delta, phase):
         "delta": float(delta),               # nan na fase "improve"
     })
 
+# ----------------------------------------------------------------------
+# Histórico de convergência (usado por visuals.py)
+# ----------------------------------------------------------------------
+@dataclass
+class MDP:
+    P: np.ndarray         # (A, S, S)
+    R: np.ndarray         # (A, S, S)
+    available: np.ndarray # (S, A)  True se a ∈ A(s)
+    gamma: float
 
+def build_lw_mdp(states : list, actions : list, works : list, transfunc, reward, gamma : float):
+
+    if gamma < 0:
+        raise ValueError("O gamma precisa ser maior do que zero")
+
+    # Inicializações
+    states_len, actions_len = len(states), len(actions)
+    trans_probs, rewards = np.zeros((actions_len, states_len, states_len)), np.zeros((actions_len, states_len, states_len))
+
+    # Construindo, com probabilidades de transição, uma matriz para cada ação -> lista de matrizes
+    # Construindo uma matriz com recompensas para cada ação e transição -> lista de matrizes
+    for action_index, action in enumerate(actions):
+        for state_index, state in enumerate(states):
+            for target_index, target in enumerate(states):
+                trans_probs[action_index, state_index, target_index] = transfunc(target, state, works, action)
+                rewards[action_index, state_index, target_index] = reward(state, action, target)
+    if not np.allclose(trans_probs.sum(axis=2), 1):
+        raise ValueError("Alguma linha de P não soma 1.")
+
+    # Construindo matrizes de ações disponíveis para cada estado A(s)
+    available = np.array([[action in state[1] for action in actions] for state in states])
+    return MDP(P=trans_probs, R=reward, available=available, gamma=gamma)
 # ----------------------------------------------------------------------
 # Value Iteration
 # ----------------------------------------------------------------------
